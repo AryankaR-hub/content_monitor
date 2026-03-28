@@ -1,0 +1,608 @@
+{% load rest_framework %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% if name %}{{ name }} | {% endif %}Content Monitor API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/base16/material-darker.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --void:     #06060a;
+      --deep:     #0c0c14;
+      --surface:  #12121e;
+      --raised:   #1a1a2e;
+      --border:   rgba(255,255,255,0.07);
+      --border2:  rgba(255,255,255,0.12);
+      --text:     #f0eefc;
+      --muted:    #6b6880;
+      --subtle:   #9590a8;
+      --ruby:        #e8274b;
+      --ruby-glow:   rgba(232,39,75,0.25);
+      --ruby-soft:   rgba(232,39,75,0.08);
+      --emerald:     #10d98a;
+      --emerald-glow:rgba(16,217,138,0.25);
+      --emerald-soft:rgba(16,217,138,0.08);
+      --sapphire:    #3b82f6;
+      --sapphire-glow:rgba(59,130,246,0.25);
+      --sapphire-soft:rgba(59,130,246,0.08);
+      --amber:      #f59e0b;
+      --amber-soft: rgba(245,158,11,0.08);
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--void);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ---- ORB BLOBS ---- */
+    #gem-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+
+    .orb { position: absolute; border-radius: 50%; filter: blur(90px); animation: orbDrift 20s ease-in-out infinite; }
+    .orb-ruby    { width:520px;height:520px; background:radial-gradient(circle,rgba(232,39,75,0.16) 0%,transparent 70%); top:-120px;left:-80px; animation-duration:22s; animation-delay:0s; }
+    .orb-emerald { width:420px;height:420px; background:radial-gradient(circle,rgba(16,217,138,0.13) 0%,transparent 70%); bottom:8%;right:-60px; animation-duration:19s; animation-delay:-7s; }
+    .orb-sapphire{ width:460px;height:460px; background:radial-gradient(circle,rgba(59,130,246,0.12) 0%,transparent 70%); top:38%;left:28%; animation-duration:26s; animation-delay:-13s; }
+
+    @keyframes orbDrift {
+      0%,100%{ opacity:0; transform:translate(0,0) scale(1); }
+      15%    { opacity:1; }
+      50%    { opacity:0.7; transform:translate(35px,28px) scale(1.07); }
+      85%    { opacity:1; }
+    }
+
+    /* ---- FLOATING DIAMONDS ---- */
+    .gem-diamond { position:fixed; pointer-events:none; z-index:0; animation:gemFloat 15s ease-in-out infinite; }
+    @keyframes gemFloat {
+      0%,100%{ opacity:0; transform:translateY(0) rotate(0deg); }
+      20%    { opacity:0.55; }
+      50%    { opacity:0.35; transform:translateY(-22px) rotate(180deg); }
+      80%    { opacity:0.55; }
+    }
+
+    /* ---- NAV ---- */
+    nav {
+      position:sticky; top:0; z-index:200;
+      background:rgba(6,6,10,0.88);
+      backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+      border-bottom:1px solid var(--border);
+      padding:0 40px; height:60px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    nav::after {
+      content:''; position:absolute; bottom:-1px; left:0; right:0; height:1px;
+      background:linear-gradient(90deg,transparent,var(--ruby) 20%,var(--emerald) 50%,var(--sapphire) 80%,transparent);
+      background-size:200% 100%; animation:navLine 4s linear infinite;
+    }
+    @keyframes navLine { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    .nav-brand { display:flex; align-items:center; gap:12px; text-decoration:none; }
+    .nav-logo { width:32px; height:32px; }
+    .nav-logo svg { width:100%; height:100%; }
+
+    .nav-title {
+      font-size:16px; font-weight:800; letter-spacing:-0.3px;
+      background:linear-gradient(90deg,var(--ruby),var(--emerald),var(--sapphire));
+      background-size:200%;
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      animation:shimmer 4s linear infinite;
+    }
+    @keyframes shimmer { 0%{background-position:0%} 100%{background-position:200%} }
+
+    .nav-links { display:flex; align-items:center; gap:4px; }
+    .nav-link {
+      font-size:12px; font-weight:600; color:var(--muted);
+      text-decoration:none; padding:6px 14px; border-radius:6px;
+      border:1px solid transparent; transition:all 0.25s; letter-spacing:0.3px;
+    }
+    .nav-link:hover { color:var(--text); border-color:var(--border2); background:var(--surface); }
+    .nav-link.ruby    { color:var(--ruby);    border-color:rgba(232,39,75,0.25);   background:var(--ruby-soft); }
+    .nav-link.emerald { color:var(--emerald); border-color:rgba(16,217,138,0.25);  background:var(--emerald-soft); }
+    .nav-link.sap     { color:var(--sapphire);border-color:rgba(59,130,246,0.25);  background:var(--sapphire-soft); }
+
+    /* ---- LAYOUT ---- */
+    .wrap { position:relative; z-index:10; max-width:980px; margin:0 auto; padding:48px 28px 100px; }
+    .wrap > * { animation:fadeUp 0.5s ease both; }
+    .wrap > *:nth-child(1){animation-delay:0.05s}
+    .wrap > *:nth-child(2){animation-delay:0.10s}
+    .wrap > *:nth-child(3){animation-delay:0.15s}
+    .wrap > *:nth-child(4){animation-delay:0.20s}
+    .wrap > *:nth-child(5){animation-delay:0.25s}
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ---- BREADCRUMB ---- */
+    .breadcrumb { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-bottom:32px; font-family:'JetBrains Mono',monospace; }
+    .breadcrumb a { color:var(--muted); text-decoration:none; transition:color 0.2s; }
+    .breadcrumb a:hover { color:var(--emerald); }
+    .breadcrumb .sep { color:var(--border2); }
+    .breadcrumb .current { color:var(--emerald); }
+
+    /* ---- PAGE HEADER ---- */
+    .page-header { margin-bottom:40px; }
+    .endpoint-badge {
+      display:inline-flex; align-items:center; gap:12px;
+      background:var(--surface); border:1px solid var(--border2);
+      border-radius:var(--radius); padding:14px 20px; margin-bottom:20px;
+      position:relative; overflow:hidden;
+    }
+    .endpoint-badge::before {
+      content:''; position:absolute; inset:0;
+      background:linear-gradient(135deg,var(--ruby-soft),transparent 40%,var(--sapphire-soft));
+      pointer-events:none;
+    }
+    .method-pill {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      letter-spacing:1px; padding:4px 10px; border-radius:5px; text-transform:uppercase;
+    }
+    .method-GET    { background:var(--sapphire-soft); color:var(--sapphire); border:1px solid rgba(59,130,246,0.3); }
+    .method-POST   { background:var(--emerald-soft);  color:var(--emerald);  border:1px solid rgba(16,217,138,0.3); }
+    .method-PUT    { background:var(--amber-soft);    color:var(--amber);    border:1px solid rgba(245,158,11,0.3); }
+    .method-PATCH  { background:var(--amber-soft);    color:var(--amber);    border:1px solid rgba(245,158,11,0.3); }
+    .method-DELETE { background:var(--ruby-soft);     color:var(--ruby);     border:1px solid rgba(232,39,75,0.3); }
+    .endpoint-url { font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--text); }
+
+    h1.page-title { font-size:28px; font-weight:800; letter-spacing:-0.6px; color:var(--text); margin-bottom:8px; }
+    .page-desc { font-size:14px; color:var(--subtle); max-width:600px; }
+
+    /* ---- GEM DIVIDER ---- */
+    .gem-divider {
+      height:1px; margin:36px 0;
+      background:linear-gradient(90deg,transparent,var(--ruby) 25%,var(--emerald) 50%,var(--sapphire) 75%,transparent);
+      opacity:0.35;
+    }
+
+    /* ---- CARDS ---- */
+    .card {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius); margin-bottom:24px; overflow:hidden;
+      transition:border-color 0.3s; position:relative;
+    }
+    .card:hover { border-color:var(--border2); }
+    .card::before {
+      content:''; position:absolute; top:0; left:0; width:80px; height:80px;
+      background:radial-gradient(circle at top left,var(--ruby-soft) 0%,transparent 70%);
+      pointer-events:none;
+    }
+    .card.emerald-card::before { background:radial-gradient(circle at top left,var(--emerald-soft) 0%,transparent 70%); }
+    .card.sapphire-card::before{ background:radial-gradient(circle at top left,var(--sapphire-soft) 0%,transparent 70%); }
+
+    .card-header {
+      padding:16px 22px; border-bottom:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .card-title { font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); }
+    .card-body  { padding:22px; }
+
+    /* ---- RESPONSE ---- */
+    .response-block { background:#08080f; border-radius:var(--radius-sm); overflow:hidden; border:1px solid var(--border); }
+    .response-topbar {
+      display:flex; align-items:center; gap:8px; padding:10px 16px;
+      border-bottom:1px solid var(--border); background:rgba(255,255,255,0.02);
+    }
+    .dot { width:10px; height:10px; border-radius:50%; }
+    .dot-r { background:var(--ruby);     box-shadow:0 0 8px var(--ruby-glow); }
+    .dot-e { background:var(--emerald);  box-shadow:0 0 8px var(--emerald-glow); }
+    .dot-s { background:var(--sapphire); box-shadow:0 0 8px var(--sapphire-glow); }
+    .response-label { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); margin-left:4px; }
+    .response-block pre { margin:0; padding:22px; font-family:'JetBrains Mono',monospace; font-size:12.5px; line-height:1.8; overflow-x:auto; max-height:520px; }
+
+    /* ---- STATUS ---- */
+    .status-badge { display:inline-flex; align-items:center; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; padding:3px 10px; border-radius:5px; }
+    .status-200,.status-201 { background:var(--emerald-soft);  color:var(--emerald);  border:1px solid rgba(16,217,138,0.25); }
+    .status-400             { background:var(--amber-soft);    color:var(--amber);    border:1px solid rgba(245,158,11,0.25); }
+    .status-404,.status-500 { background:var(--ruby-soft);     color:var(--ruby);     border:1px solid rgba(232,39,75,0.25); }
+
+    /* ---- FORMAT TABS ---- */
+    .format-tabs { display:flex; gap:4px; }
+    .format-tab {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:0.5px;
+      padding:4px 12px; border-radius:5px; text-decoration:none; color:var(--muted);
+      border:1px solid transparent; transition:all 0.2s; text-transform:uppercase;
+    }
+    .format-tab:hover,.format-tab.active { color:var(--sapphire); border-color:rgba(59,130,246,0.3); background:var(--sapphire-soft); }
+
+    /* ---- FORMS ---- */
+    .form-group { margin-bottom:18px; }
+    .form-label { display:block; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+    .form-control {
+      width:100%; background:#08080f; border:1px solid var(--border2);
+      border-radius:var(--radius-sm); color:var(--text);
+      font-size:13px; font-family:'JetBrains Mono',monospace;
+      padding:11px 15px; transition:border-color 0.25s, box-shadow 0.25s; outline:none;
+    }
+    .form-control:focus { border-color:var(--emerald); box-shadow:0 0 0 3px var(--emerald-soft),0 0 16px var(--emerald-glow); }
+    select.form-control { cursor:pointer; }
+    textarea.form-control { resize:vertical; min-height:130px; line-height:1.7; }
+
+    /* ---- BUTTONS ---- */
+    .btn {
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 22px; border-radius:var(--radius-sm);
+      font-family:'Syne',sans-serif; font-size:13px; font-weight:700; letter-spacing:0.3px;
+      cursor:pointer; border:1px solid transparent;
+      transition:all 0.25s; text-decoration:none; position:relative; overflow:hidden;
+    }
+    .btn::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,0.06),transparent); pointer-events:none; }
+    .btn-emerald { background:rgba(16,217,138,0.12); color:var(--emerald); border-color:rgba(16,217,138,0.3); }
+    .btn-emerald:hover { background:rgba(16,217,138,0.2); border-color:var(--emerald); box-shadow:0 0 20px var(--emerald-glow); }
+    .btn-sapphire{ background:rgba(59,130,246,0.10); color:var(--sapphire); border-color:rgba(59,130,246,0.28); }
+    .btn-sapphire:hover{ background:rgba(59,130,246,0.18); border-color:var(--sapphire); box-shadow:0 0 20px var(--sapphire-glow); }
+    .btn-ruby    { background:rgba(232,39,75,0.08);  color:var(--ruby);    border-color:rgba(232,39,75,0.28); }
+    .btn-ruby:hover    { background:rgba(232,39,75,0.16); border-color:var(--ruby); box-shadow:0 0 20px var(--ruby-glow); }
+    .btn-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+
+    /* ---- ALERTS ---- */
+    .messages { margin-bottom:24px; }
+    .alert { padding:13px 18px; border-radius:var(--radius-sm); font-size:13px; margin-bottom:10px; border-left:3px solid; }
+    .alert-error   { background:var(--ruby-soft);     border-color:var(--ruby);     color:#f4a0b0; }
+    .alert-warning { background:var(--amber-soft);    border-color:var(--amber);    color:#f9cc80; }
+    .alert-success { background:var(--emerald-soft);  border-color:var(--emerald);  color:#80f0c0; }
+    .alert-info    { background:var(--sapphire-soft); border-color:var(--sapphire); color:#90c0f8; }
+
+    /* ---- FOOTER ---- */
+    .footer { margin-top:64px; padding-top:24px; position:relative; }
+    .footer::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:1px;
+      background:linear-gradient(90deg,transparent,var(--ruby) 20%,var(--emerald) 50%,var(--sapphire) 80%,transparent);
+      opacity:0.35;
+    }
+    .footer-inner { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); }
+    .footer a { color:var(--subtle); text-decoration:none; transition:color 0.2s; margin-left:20px; }
+    .footer a:hover { color:var(--emerald); }
+
+    /* ---- SCROLLBAR ---- */
+    ::-webkit-scrollbar { width:5px; height:5px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:linear-gradient(var(--ruby),var(--sapphire)); border-radius:3px; }
+  </style>
+</head>
+<body>
+
+<!-- GEM BACKGROUND -->
+<div id="gem-canvas">
+  <div class="orb orb-ruby"></div>
+  <div class="orb orb-emerald"></div>
+  <div class="orb orb-sapphire"></div>
+
+  <!-- Animated SVG gem strokes -->
+  <svg id="stroke-svg" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glow-r"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow-e"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow-s"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <!-- Ruby lines -->
+    <polyline id="rs1" fill="none" stroke="#e8274b" stroke-width="1.2" stroke-linecap="round" filter="url(#glow-r)"
+      points="0,180 120,80 260,200 400,60 520,180 700,100" stroke-dasharray="700" stroke-dashoffset="700" opacity="0"/>
+    <polyline id="rs2" fill="none" stroke="#e8274b" stroke-width="0.8" stroke-linecap="round"
+      points="80,500 200,400 320,540 460,420 580,560 720,460" stroke-dasharray="650" stroke-dashoffset="650" opacity="0"/>
+    <!-- Emerald lines -->
+    <polyline id="es1" fill="none" stroke="#10d98a" stroke-width="1.2" stroke-linecap="round" filter="url(#glow-e)"
+      points="100,700 240,580 360,720 500,600 640,740 800,640 960,720" stroke-dasharray="900" stroke-dashoffset="900" opacity="0"/>
+    <polyline id="es2" fill="none" stroke="#10d98a" stroke-width="0.7" stroke-linecap="round"
+      points="0,900 130,800 270,920 400,820 540,940" stroke-dasharray="550" stroke-dashoffset="550" opacity="0"/>
+    <!-- Sapphire lines -->
+    <polyline id="ss1" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-linecap="round" filter="url(#glow-s)"
+      points="200,0 310,130 185,260 330,370 205,490 360,570 230,680" stroke-dasharray="800" stroke-dashoffset="800" opacity="0"/>
+    <polyline id="ss2" fill="none" stroke="#3b82f6" stroke-width="0.8" stroke-linecap="round"
+      points="600,80 760,210 630,340 790,450 670,570 830,660" stroke-dasharray="600" stroke-dashoffset="600" opacity="0"/>
+  </svg>
+
+  <!-- Floating diamonds -->
+  <svg class="gem-diamond" style="top:14%;left:7%;animation-delay:-2s;animation-duration:16s;width:14px;height:14px;" viewBox="0 0 14 14">
+    <polygon points="7,0 14,5 7,14 0,5" fill="none" stroke="#e8274b" stroke-width="1.2"/>
+  </svg>
+  <svg class="gem-diamond" style="top:62%;left:93%;animation-delay:-6s;animation-duration:20s;width:10px;height:10px;" viewBox="0 0 14 14">
+    <polygon points="7,0 14,5 7,14 0,5" fill="none" stroke="#10d98a" stroke-width="1.2"/>
+  </svg>
+  <svg class="gem-diamond" style="top:82%;left:14%;animation-delay:-10s;animation-duration:13s;width:12px;height:12px;" viewBox="0 0 14 14">
+    <polygon points="7,0 14,5 7,14 0,5" fill="none" stroke="#3b82f6" stroke-width="1.2"/>
+  </svg>
+  <svg class="gem-diamond" style="top:28%;left:88%;animation-delay:-4s;animation-duration:18s;width:8px;height:8px;" viewBox="0 0 14 14">
+    <polygon points="7,0 14,5 7,14 0,5" fill="none" stroke="#e8274b" stroke-width="1.5"/>
+  </svg>
+  <svg class="gem-diamond" style="top:52%;left:48%;animation-delay:-12s;animation-duration:24s;width:18px;height:18px;" viewBox="0 0 14 14">
+    <polygon points="7,0 14,5 7,14 0,5" fill="none" stroke="#10d98a" stroke-width="0.9"/>
+  </svg>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-brand">
+    <div class="nav-logo">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="16,2 28,10 28,22 16,30 4,22 4,10" fill="none" stroke="url(#ng)" stroke-width="1.5"/>
+        <polygon points="16,8 24,13 24,19 16,24 8,19 8,13" fill="none" stroke="url(#ng2)" stroke-width="1"/>
+        <defs>
+          <linearGradient id="ng" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e8274b"/>
+            <stop offset="50%" stop-color="#10d98a"/>
+            <stop offset="100%" stop-color="#3b82f6"/>
+          </linearGradient>
+          <linearGradient id="ng2" x1="8" y1="8" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#3b82f6"/>
+            <stop offset="100%" stop-color="#10d98a"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <span class="nav-title">Content Monitor</span>
+  </a>
+  <div class="nav-links">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/api/keywords/" class="nav-link {% if request.path == '/api/keywords/' %}emerald{% endif %}">Keywords</a>
+    <a href="/api/flags/" class="nav-link {% if 'flags' in request.path %}sap{% endif %}">Flags</a>
+    <a href="/api/scan/" class="nav-link {% if request.path == '/api/scan/' %}ruby{% endif %}">Scan</a>
+    <a href="/admin/" class="nav-link">Admin</a>
+    {% if user.is_authenticated %}
+      <a href="{% url 'rest_framework:logout' %}?next={{ request.path }}" class="nav-link ruby">Log out</a>
+    {% else %}
+      <a href="{% url 'rest_framework:login' %}?next={{ request.path }}" class="nav-link emerald">Log in</a>
+    {% endif %}
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="wrap">
+
+  {% if messages %}
+  <div class="messages">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if breadcrumblist %}
+  <div class="breadcrumb">
+    {% for name, url in breadcrumblist %}
+      {% if forloop.last %}<span class="current">{{ name }}</span>
+      {% else %}<a href="{{ url }}">{{ name }}</a><span class="sep"> / </span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="page-header">
+    {% if name %}
+    <div class="endpoint-badge">
+      {% for method in allowed_methods %}
+        <span class="method-pill method-{{ method }}">{{ method }}</span>
+      {% endfor %}
+      <span class="endpoint-url">{{ request.path }}</span>
+    </div>
+    <h1 class="page-title">{{ name }}</h1>
+    {% endif %}
+    {% if description %}<p class="page-desc">{{ description }}</p>{% endif %}
+  </div>
+
+  {% if content %}
+  <div class="card sapphire-card">
+    <div class="card-header">
+      <span class="card-title">Response</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        {% if response.status_code %}
+          <span class="status-badge status-{{ response.status_code }}">{{ response.status_code }}</span>
+        {% endif %}
+        {% if format_select %}
+        <div class="format-tabs">
+          {% for key, val in available_formats %}
+            <a href="?format={{ key }}" class="format-tab {% if key == request.accepted_renderer.format %}active{% endif %}">{{ key }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-body" style="padding:0;">
+      <div class="response-block">
+        <div class="response-topbar">
+          <div class="dot dot-r"></div>
+          <div class="dot dot-e"></div>
+          <div class="dot dot-s"></div>
+          <span class="response-label">response.json</span>
+        </div>
+        <pre><code class="language-json">{{ content }}</code></pre>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="gem-divider"></div>
+
+  {% if display_edit_forms %}
+    {% if post_form or raw_data_post_form %}
+    <div class="card emerald-card">
+      <div class="card-header">
+        <span class="card-title">POST Request</span>
+        <span class="method-pill method-POST">POST</span>
+      </div>
+      <div class="card-body">
+        {% if post_form %}
+        <form action="{{ request.get_full_path }}" method="POST" enctype="multipart/form-data">
+          {% csrf_token %}
+          {% with form=post_form %}
+            {% for field in form %}
+            <div class="form-group">
+              <label class="form-label">{{ field.label }}</label>{{ field }}
+            </div>
+            {% endfor %}
+          {% endwith %}
+          <div class="btn-row"><button type="submit" class="btn btn-emerald">Send POST</button></div>
+        </form>
+        {% endif %}
+        {% if raw_data_post_form %}
+        <div class="gem-divider" style="margin:20px 0;"></div>
+        <form action="{{ request.get_full_path }}" method="POST">
+          {% csrf_token %}
+          {% with form=raw_data_post_form %}
+          <div class="form-group">
+            <label class="form-label">Raw JSON body</label>
+            <textarea name="{{ form.data_field.html_name }}" class="form-control" rows="8" placeholder='{"key": "value"}'>{{ form.data_field.value }}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Content type</label>
+            <select name="{{ form.content_type_field.html_name }}" class="form-control">
+              {% for value, name in form.content_type_field.field.choices %}
+                <option value="{{ value }}" {% if form.content_type_field.value == value %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endwith %}
+          <div class="btn-row"><button type="submit" class="btn btn-emerald">Send Raw POST</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if put_form or raw_data_put_or_patch_form %}
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">PATCH / PUT Request</span>
+        <div style="display:flex;gap:6px;">
+          <span class="method-pill method-PATCH">PATCH</span>
+          <span class="method-pill method-PUT">PUT</span>
+        </div>
+      </div>
+      <div class="card-body">
+        {% if raw_data_put_or_patch_form %}
+        <form action="{{ request.get_full_path }}" method="POST">
+          {% csrf_token %}
+          {% with form=raw_data_put_or_patch_form %}
+          <input type="hidden" name="_method" value="PUT"/>
+          <div class="form-group">
+            <label class="form-label">Raw JSON body</label>
+            <textarea name="{{ form.data_field.html_name }}" class="form-control" rows="6" placeholder='{"status": "relevant"}'>{{ form.data_field.value }}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Content type</label>
+            <select name="{{ form.content_type_field.html_name }}" class="form-control">
+              {% for value, name in form.content_type_field.field.choices %}
+                <option value="{{ value }}" {% if form.content_type_field.value == value %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endwith %}
+          <div class="btn-row">
+            <button type="submit" class="btn btn-sapphire">Send PATCH</button>
+            <button type="submit" name="_method" value="PUT" class="btn btn-sapphire" style="opacity:0.7;">Force PUT</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if delete_form %}
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">DELETE Request</span>
+        <span class="method-pill method-DELETE">DELETE</span>
+      </div>
+      <div class="card-body">
+        <form action="{{ request.get_full_path }}" method="POST">
+          {% csrf_token %}
+          <input type="hidden" name="_method" value="DELETE"/>
+          <div class="btn-row"><button type="submit" class="btn btn-ruby">Send DELETE</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  {% endif %}
+
+  <div class="footer">
+    <div class="footer-inner">
+      <span>Content Monitor &middot; Django REST Framework</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="/admin/">Admin</a>
+        <a href="/api/flags/">Flags</a>
+        <a href="/api/keywords/">Keywords</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+  // Syntax highlight JSON
+  document.querySelectorAll('pre code').forEach(function(el) {
+    hljs.highlightElement(el);
+  });
+
+  // Style DRF form inputs
+  document.querySelectorAll(
+    'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]), select, textarea'
+  ).forEach(function(el) {
+    el.classList.add('form-control');
+  });
+
+  // Animate gem strokes with staggered timing
+  const strokes = [
+    { id:'rs1', dur:6000, delay:0 },
+    { id:'rs2', dur:8000, delay:1200 },
+    { id:'es1', dur:7000, delay:400 },
+    { id:'es2', dur:9000, delay:1800 },
+    { id:'ss1', dur:8500, delay:700 },
+    { id:'ss2', dur:6500, delay:2200 },
+  ];
+
+  strokes.forEach(function(s) {
+    var el = document.getElementById(s.id);
+    if (!el) return;
+    var len = parseFloat(el.getAttribute('stroke-dasharray')) || 700;
+
+    function runCycle() {
+      // Draw in
+      el.style.transition = 'none';
+      el.setAttribute('stroke-dashoffset', len);
+      el.style.opacity = '0';
+
+      setTimeout(function() {
+        el.style.transition = 'stroke-dashoffset ' + (s.dur * 0.5) + 'ms cubic-bezier(0.4,0,0.2,1), opacity 600ms ease';
+        el.setAttribute('stroke-dashoffset', '0');
+        el.style.opacity = '0.4';
+
+        // Hold then fade out
+        setTimeout(function() {
+          el.style.transition = 'opacity 1200ms ease';
+          el.style.opacity = '0';
+          // Loop
+          setTimeout(runCycle, 1400);
+        }, s.dur * 0.5 + 800);
+
+      }, 50);
+    }
+
+    setTimeout(runCycle, s.delay);
+  });
+
+});
+</script>
+
+</body>
+</html>
